@@ -1,14 +1,51 @@
 
 @import "tailwindcss";
 
+/* CodeSentinel — Graphite & Olive */
+
+@theme {
+  --color-workspace: #181a18;
+  --color-panel: #222521;
+  --color-panel-hover: #2b2f29;
+  --color-outline: #373c35;
+
+  --color-accent: #b4ce86;
+  --color-accent-hover: #c5dc9e;
+  --color-accent-muted: #303b27;
+
+  --color-foreground: #e7e9e3;
+  --color-muted: #969e91;
+  --color-subtle: #747d70;
+
+  --color-success: #a3c47b;
+  --color-danger: #d97777;
+  --color-warning: #d6b36a;
+  --color-information: #8faab8;
+
+  --font-sans: -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+
+  --font-mono: "SF Mono", "JetBrains Mono",
+    Menlo, Monaco, Consolas, monospace;
+}
+
+/* Global foundation */
+
 :root {
-  font-family: Inter, Arial, sans-serif;
-  color: #e2e8f0;
-  background: #090e19;
+  font-family: var(--font-sans);
+  color: var(--color-foreground);
+  background: var(--color-workspace);
+
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
@@ -17,10 +54,176 @@ body {
   min-height: 100vh;
 }
 
-button {
-  cursor: pointer;
+#root {
+  min-height: 100vh;
 }
 
-* {
-  box-sizing: border-box;
+/* Interactive elements */
+
+button {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+a {
+  text-decoration: none;
+}
+
+/* Technical typography */
+
+code,
+pre,
+kbd,
+samp {
+  font-family: var(--font-mono);
+}
+
+pre {
+  tab-size: 4;
+}
+
+/* Text selection */
+
+::selection {
+  background: #b4ce8640;
+  color: #ffffff;
+}
+
+/* Scrollbars */
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #41483d;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #596451;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Reusable workspace components */
+
+.workspace-panel {
+  background: var(--color-panel);
+  border: 1px solid var(--color-outline);
+  border-radius: 6px;
+}
+
+.workspace-input {
+  width: 100%;
+  background: var(--color-workspace);
+  border: 1px solid var(--color-outline);
+  border-radius: 5px;
+  color: var(--color-foreground);
+  padding: 10px 12px;
+  font-size: 13px;
+  transition: border-color 150ms ease;
+}
+
+.workspace-input::placeholder {
+  color: var(--color-subtle);
+}
+
+.workspace-input:focus {
+  border-color: var(--color-accent);
+  outline: none;
+}
+
+.workspace-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: var(--color-accent);
+  color: #181a18;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background 150ms ease;
+}
+
+.workspace-button:hover:not(:disabled) {
+  background: var(--color-accent-hover);
+}
+
+.workspace-button:disabled {
+  opacity: 0.45;
+}
+
+.workspace-button-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid var(--color-outline);
+  border-radius: 5px;
+  background: var(--color-panel);
+  color: var(--color-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 150ms ease;
+}
+
+.workspace-button-secondary:hover:not(:disabled) {
+  background: var(--color-panel-hover);
+}
+
+.section-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.technical-text {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

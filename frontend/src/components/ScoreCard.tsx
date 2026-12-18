@@ -1,11 +1,4 @@
 
-import {
-  Activity,
-  Bug,
-  ShieldAlert,
-  AlertTriangle,
-} from 'lucide-react'
-
 import type {
   CodeReviewResponse,
 } from '../types/review'
@@ -31,68 +24,131 @@ export default function ScoreCard({ result }: Props) {
 
   const scoreColor =
     score >= 80
-      ? 'text-emerald-400'
+      ? 'text-accent'
       : score >= 50
-        ? 'text-yellow-400'
-        : 'text-red-400'
+        ? 'text-warning'
+        : 'text-danger'
+
+  const progressColor =
+    score >= 80
+      ? 'bg-accent'
+      : score >= 50
+        ? 'bg-warning'
+        : 'bg-danger'
+
+  const scoreLabel =
+    score >= 80
+      ? 'Good'
+      : score >= 50
+        ? 'Needs improvement'
+        : 'Poor'
 
   const cards = [
     {
-      label: 'Quality Score',
-      value: result ? `${score}/100` : '--',
-      icon: Activity,
-      color: result ? scoreColor : 'text-slate-400',
+      label: 'Total issues',
+      value: issues.length,
+      description: 'Reported findings',
+      color: 'text-foreground',
     },
     {
-      label: 'Total Issues',
-      value: result ? issues.length : '--',
-      icon: Bug,
-      color: 'text-indigo-400',
+      label: 'Security risks',
+      value: security,
+      description: 'Security-related findings',
+      color: security > 0
+        ? 'text-danger'
+        : 'text-foreground',
     },
     {
-      label: 'Security Risks',
-      value: result ? security : '--',
-      icon: ShieldAlert,
-      color: 'text-orange-400',
-    },
-    {
-      label: 'High Risk Issues',
-      value: result ? highRisk : '--',
-      icon: AlertTriangle,
-      color: 'text-red-400',
+      label: 'High risk',
+      value: highRisk,
+      description: 'Critical and high severity',
+      color: highRisk > 0
+        ? 'text-warning'
+        : 'text-foreground',
     },
   ]
 
   return (
-    <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
 
-      {cards.map((card) => {
-        const Icon = card.icon
+      {/* Quality score */}
 
-        return (
-          <div
-            key={card.label}
-            className="rounded-2xl border border-slate-800 bg-[#111827] p-5"
+      <div className="workspace-panel flex flex-col justify-between p-4">
+
+        <p className="text-xs font-medium text-muted">
+          Quality score
+        </p>
+
+        <div className="mt-3 flex items-baseline gap-1">
+
+          <span
+            className={`font-mono text-3xl font-semibold tracking-tight ${
+              result ? scoreColor : 'text-muted'
+            }`}
           >
+            {result ? score : '--'}
+          </span>
 
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-slate-400">
-                {card.label}
-              </p>
+          <span className="font-mono text-xs text-muted">
+            / 100
+          </span>
 
-              <Icon
-                size={22}
-                className={card.color}
-              />
-            </div>
+        </div>
 
-            <p className={`mt-4 text-3xl font-bold ${card.color}`}>
-              {card.value}
-            </p>
+        <div
+          className="mt-3 h-1 overflow-hidden rounded-full bg-outline"
+          role="progressbar"
+          aria-label="Code quality score"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={result ? score : undefined}
+        >
 
-          </div>
-        )
-      })}
+          <div
+            className={`h-full rounded-full transition-all duration-500 ${progressColor}`}
+            style={{
+              width: `${result
+                ? Math.max(0, Math.min(100, score))
+                : 0}%`,
+            }}
+          />
+
+        </div>
+
+        <p className="mt-2 text-[11px] text-muted">
+          {result ? scoreLabel : 'Awaiting analysis'}
+        </p>
+
+      </div>
+
+      {/* Remaining statistics */}
+
+      {cards.map((card) => (
+
+        <div
+          key={card.label}
+          className="workspace-panel flex flex-col justify-between p-4"
+        >
+
+          <p className="text-xs font-medium text-muted">
+            {card.label}
+          </p>
+
+          <p
+            className={`my-3 font-mono text-3xl font-semibold tracking-tight ${
+              result ? card.color : 'text-muted'
+            }`}
+          >
+            {result ? card.value : '--'}
+          </p>
+
+          <p className="text-[11px] leading-relaxed text-muted">
+            {card.description}
+          </p>
+
+        </div>
+
+      ))}
 
     </div>
   )

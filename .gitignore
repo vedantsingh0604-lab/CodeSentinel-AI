@@ -1,16 +1,33 @@
+
 # Python
 .venv/
+venv/
 __pycache__/
 *.pyc
+*.pyo
 .pytest_cache/
+.ruff_cache/
 
 # Environment variables
 .env
 .env.local
+.env.*
+!.env.example
+
+# Private keys
+*.pem
+*.key
 
 # Frontend
 node_modules/
 dist/
+
+# Logs
+*.log
+
+# Coverage reports
+.coverage
+htmlcov/
 
 # macOS
 .DS_Store

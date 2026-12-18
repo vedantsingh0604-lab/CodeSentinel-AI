@@ -1,6 +1,7 @@
 
 import { useState } from 'react'
 import axios from 'axios'
+import { AlertCircle } from 'lucide-react'
 
 import Header from '../components/Header'
 import CodeEditor from '../components/CodeEditor'
@@ -73,90 +74,283 @@ export default function Dashboard() {
     }
   }
 
+  const lineCount = code
+    ? code.split('\n').length
+    : 0
+
   return (
-    <div className="min-h-screen bg-[#090e19]">
+    <div className="min-h-screen bg-workspace text-foreground">
 
       <Header />
 
-      <main className="mx-auto max-w-[1600px] space-y-6 p-6">
+      <main className="mx-auto max-w-[1600px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
 
-        <div>
+        {/* Workspace status */}
 
-          <h2 className="text-3xl font-bold text-white">
-            Code Review Dashboard
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline pb-3">
 
-          <p className="mt-2 text-slate-400">
-            Detect bugs, security vulnerabilities
-            and improve your code with AI.
-          </p>
+          <div className="flex items-center gap-3">
 
-        </div>
+            <span className="section-label">
+              Analysis workspace
+            </span>
 
-        <ScoreCard result={result} />
+            <span className="h-3 w-px bg-outline" />
 
-        {error && (
-          <div
-            role="alert"
-            className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-red-400"
-          >
-            {error}
+            <span className="font-mono text-xs text-muted">
+              {language}
+            </span>
+
           </div>
-        )}
 
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
+          <div className="flex items-center gap-2 text-xs">
 
-          <CodeEditor
-            issues={result?.issues ?? []}
-            code={code}
-            language={language}
-            loading={loading}
-            onCodeChange={(value) => {
-              setCode(value)
-              setResult(null)
-              setError('')
-            }}
-            onLanguageChange={(value) => {
-              setLanguage(value)
-              setResult(null)
-              setError('')
-            }}
-            onAnalyze={handleAnalyze}
-          />
-
-          <ReviewResults
-            result={result}
-            loading={loading}
-            language={language}
-          />
-
-        </div>
-
-        {result && (
-          <>
-
-            <SeverityChart
-              issues={result.issues}
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                loading
+                  ? 'bg-warning animate-pulse'
+                  : error
+                    ? 'bg-danger'
+                    : result
+                      ? 'bg-success'
+                      : 'bg-muted'
+              }`}
             />
 
-            {result.improved_code && (
-              <CodeComparison
-                originalCode={code}
-                improvedCode={result.improved_code}
-                language={language}
-              />
-            )}
+            <span
+              role="status"
+              className="text-muted"
+            >
+              {loading
+                ? 'Analysis running'
+                : error
+                  ? 'Analysis failed'
+                  : result
+                    ? 'Analysis complete'
+                    : 'Ready for input'}
+            </span>
 
-            <ExportReport
+          </div>
+
+        </div>
+
+        {/* Analysis overview */}
+
+        {result && (
+
+          <section className="space-y-3">
+
+            <h3 className="section-label">
+              Overview
+            </h3>
+
+            <ScoreCard result={result} />
+
+          </section>
+
+        )}
+
+        {/* Error handling */}
+
+        {error && (
+
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-md border border-danger/30 bg-danger/5 p-4"
+          >
+
+            <AlertCircle
+              className="mt-0.5 h-4 w-4 shrink-0 text-danger"
+              strokeWidth={1.8}
+            />
+
+            <div>
+
+              <p className="text-sm font-medium text-danger">
+                Analysis failed
+              </p>
+
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                {error}
+              </p>
+
+            </div>
+
+          </div>
+
+        )}
+
+        {/* Editor and findings */}
+
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+
+          {/* Source editor */}
+
+          <section className="min-w-0 space-y-3">
+
+            <div className="flex items-center justify-between">
+
+              <h3 className="section-label">
+                Source
+              </h3>
+
+              <span className="font-mono text-[11px] text-muted">
+                {lineCount} lines
+              </span>
+
+            </div>
+
+            <CodeEditor
+              issues={result?.issues ?? []}
+              code={code}
+              language={language}
+              loading={loading}
+              onCodeChange={(value) => {
+                if (loading) return
+
+                setCode(value)
+                setResult(null)
+                setError('')
+              }}
+              onLanguageChange={(value) => {
+                if (loading) return
+
+                setLanguage(value)
+                setResult(null)
+                setError('')
+              }}
+              onAnalyze={handleAnalyze}
+            />
+
+          </section>
+
+          {/* Review findings */}
+
+          <section className="min-w-0 space-y-3">
+
+            <div className="flex items-center justify-between">
+
+              <h3 className="section-label">
+                Findings
+              </h3>
+
+              <span className="font-mono text-[11px] text-muted">
+                {result
+                  ? `${result.issues.length} issues`
+                  : 'Awaiting analysis'}
+              </span>
+
+            </div>
+
+            <ReviewResults
               result={result}
+              loading={loading}
               language={language}
             />
 
-          </>
+          </section>
+
+        </div>
+
+        {/* Additional analysis */}
+
+        {result && (
+
+          <div className="space-y-5">
+
+            <section className="space-y-3">
+
+              <div className="border-b border-outline pb-3">
+
+                <h3 className="section-label">
+                  Issue distribution
+                </h3>
+
+              </div>
+
+              <SeverityChart
+                issues={result.issues}
+              />
+
+            </section>
+
+            {/* Proposed changes */}
+
+            {result.improved_code && (
+
+              <section className="space-y-3">
+
+                <div className="border-b border-outline pb-3">
+
+                  <h3 className="section-label">
+                    Proposed changes
+                  </h3>
+
+                </div>
+
+                <CodeComparison
+                  originalCode={code}
+                  improvedCode={result.improved_code}
+                  language={language}
+                />
+
+                <p className="text-xs leading-relaxed text-muted">
+                  Generated changes are suggestions.
+                  Review and test them before applying
+                  them to your source code.
+                </p>
+
+              </section>
+
+            )}
+
+            {/* Export */}
+
+            <section className="space-y-3">
+
+              <div className="border-b border-outline pb-3">
+
+                <h3 className="section-label">
+                  Report
+                </h3>
+
+              </div>
+
+              <ExportReport
+                result={result}
+                language={language}
+              />
+
+            </section>
+
+          </div>
+
         )}
 
-        <footer className="py-4 text-center text-xs text-slate-500">
-          CodeSentinel AI — Hybrid AI Code Analysis Platform
+        {/* Workspace footer */}
+
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-outline py-4">
+
+          <div className="flex items-center gap-3">
+
+            <span className="font-mono text-[11px] text-muted">
+              codesentinel
+            </span>
+
+            <span className="text-subtle">
+              /
+            </span>
+
+            <span className="text-[11px] text-muted">
+              Local workspace
+            </span>
+
+          </div>
+
+          <span className="font-mono text-[11px] text-muted">
+            Qwen · Ruff · Bandit
+          </span>
+
         </footer>
 
       </main>

@@ -1,10 +1,14 @@
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Editor from '@monaco-editor/react'
+
 import {
-  ClipboardCheck,
   Copy,
+  Check,
   ScanSearch,
+  LoaderCircle,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react'
 
 import IssueCard from './IssueCard'
@@ -20,23 +24,55 @@ interface Props {
   language: string
 }
 
+const severityOrder: Record<Severity, number> = {
+  critical: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+}
+
+const filters = [
+  'all',
+  'critical',
+  'high',
+  'medium',
+  'low',
+] as const
+
 export default function ReviewResults({
   result,
   loading,
   language,
 }: Props) {
+
   const [filter, setFilter] =
     useState<Severity | 'all'>('all')
 
-  const [copyStatus, setCopyStatus] = useState('Copy')
+  const [copyStatus, setCopyStatus] =
+    useState('Copy')
+
+  const [showCode, setShowCode] =
+    useState(false)
+
+  useEffect(() => {
+    setFilter('all')
+    setCopyStatus('Copy')
+    setShowCode(false)
+  }, [result])
 
   const issues = result?.issues ?? []
 
-  const filteredIssues = issues.filter(
-    (issue) =>
-      filter === 'all' ||
-      issue.severity === filter
-  )
+  const filteredIssues = issues
+    .filter(
+      (issue) =>
+        filter === 'all' ||
+        issue.severity === filter
+    )
+    .sort(
+      (a, b) =>
+        severityOrder[a.severity] -
+        severityOrder[b.severity]
+    )
 
   async function copyCode() {
     if (!result) return
@@ -45,138 +81,300 @@ export default function ReviewResults({
       await navigator.clipboard.writeText(
         result.improved_code
       )
+
       setCopyStatus('Copied')
+
     } catch {
       setCopyStatus('Copy failed')
     }
   }
 
+  useEffect(() => {
+    if (copyStatus === 'Copy') return
+
+    const timer = window.setTimeout(() => {
+      setCopyStatus('Copy')
+    }, 2000)
+
+    return () => window.clearTimeout(timer)
+  }, [copyStatus])
+
   return (
-    <section className="rounded-2xl border border-slate-800 bg-[#111827] p-5">
+    <section className="workspace-panel overflow-hidden">
 
-      <div className="mb-5 flex items-center gap-2">
+      {/* Results toolbar */}
 
-        <ClipboardCheck className="text-indigo-400" />
+      <div className="flex items-center justify-between gap-3 border-b border-outline px-4 py-3">
 
-        <h2 className="text-lg font-semibold text-white">
-          Analysis Results
+        <h2 className="text-[13px] font-medium text-foreground">
+          Analysis results
         </h2>
+
+        <span className="font-mono text-[11px] text-muted">
+
+          {loading
+            ? 'Running'
+            : result
+              ? `${issues.length} findings`
+              : 'Idle'}
+
+        </span>
 
       </div>
 
-      {loading ? (
-        <div className="flex min-h-[350px] flex-col items-center justify-center text-slate-400">
+      {/* Loading state */}
 
-          <ScanSearch
-            size={48}
-            className="mb-4 animate-pulse text-indigo-400"
+      {loading ? (
+
+        <div
+          role="status"
+          className="flex min-h-[450px] flex-col items-center justify-center px-6 text-center"
+        >
+
+          <LoaderCircle
+            size={25}
+            strokeWidth={1.6}
+            className="mb-4 animate-spin text-accent"
           />
 
-          <p>Analyzing your source code...</p>
-
-          <p className="mt-2 text-xs">
-            Local AI inference may take some time.
+          <p className="text-sm font-medium text-foreground">
+            Analyzing source code
           </p>
 
-        </div>
-      ) : !result ? (
-        <div className="flex min-h-[350px] flex-col items-center justify-center text-slate-500">
-
-          <ScanSearch size={48} className="mb-4" />
-
-          <p>No analysis results yet</p>
-
-          <p className="mt-2 text-sm">
-            Submit your code to begin.
+          <p className="mt-2 max-w-xs text-xs leading-relaxed text-muted">
+            Local inference is running.
+            Results will appear here when complete.
           </p>
 
-        </div>
-      ) : (
-        <>
+          <div className="mt-5 h-1 w-32 overflow-hidden rounded-full bg-outline">
 
-          <p className="mb-5 rounded-xl bg-slate-900 p-4 text-sm leading-relaxed text-slate-300">
-            {result.summary}
-          </p>
-
-          <div className="mb-4 flex flex-wrap gap-2">
-
-            {(
-              ['all', 'critical', 'high', 'medium', 'low'] as const
-            ).map((severity) => (
-              <button
-                key={severity}
-                onClick={() => setFilter(severity)}
-                className={`rounded-lg px-3 py-2 text-xs capitalize ${
-                  filter === severity
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-slate-800 text-slate-400'
-                }`}
-              >
-                {severity}
-              </button>
-            ))}
+            <div className="h-full w-1/2 animate-pulse rounded-full bg-accent" />
 
           </div>
 
-          <div className="max-h-[500px] space-y-3 overflow-y-auto">
+        </div>
+
+      ) : !result ? (
+
+        /* Empty state */
+
+        <div className="flex min-h-[450px] flex-col items-center justify-center px-6 text-center">
+
+          <ScanSearch
+            size={30}
+            strokeWidth={1.3}
+            className="mb-4 text-subtle"
+          />
+
+          <p className="text-sm font-medium text-foreground">
+            No analysis results
+          </p>
+
+          <p className="mt-2 max-w-xs text-xs leading-relaxed text-muted">
+            Enter your source code and run an analysis
+            to inspect potential issues.
+          </p>
+
+        </div>
+
+      ) : (
+
+        <>
+
+          {/* Summary */}
+
+          <div className="border-b border-outline p-4">
+
+            <h3 className="section-label mb-2">
+              Summary
+            </h3>
+
+            <p className="text-[13px] leading-relaxed text-foreground">
+              {result.summary}
+            </p>
+
+          </div>
+
+          {/* Severity filters */}
+
+          <div className="border-b border-outline px-3 py-3">
+
+            <div className="flex flex-wrap items-center gap-1.5">
+
+              {filters.map((severity) => {
+
+                const count =
+                  severity === 'all'
+                    ? issues.length
+                    : issues.filter(
+                        (issue) =>
+                          issue.severity === severity
+                      ).length
+
+                return (
+
+                  <button
+                    key={severity}
+                    type="button"
+                    aria-pressed={filter === severity}
+                    onClick={() => setFilter(severity)}
+                    className={`flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-[11px] capitalize transition-colors ${
+                      filter === severity
+                        ? 'border-accent/40 bg-accent-muted text-accent'
+                        : 'border-transparent text-muted hover:bg-panel-hover hover:text-foreground'
+                    }`}
+                  >
+
+                    {severity}
+
+                    <span className="font-mono text-[10px]">
+                      {count}
+                    </span>
+
+                  </button>
+
+                )
+
+              })}
+
+            </div>
+
+          </div>
+
+          {/* Findings list */}
+
+          <div className="max-h-[550px] overflow-y-auto">
 
             {filteredIssues.map((issue, index) => (
+
               <IssueCard
-                key={`${issue.line}-${index}`}
+                key={`${issue.line}-${issue.severity}-${index}`}
                 issue={issue}
               />
+
             ))}
 
             {filteredIssues.length === 0 && (
-              <p className="py-8 text-center text-slate-400">
-                No issues in this category.
-              </p>
+
+              <div className="px-4 py-12 text-center">
+
+                <Check
+                  size={22}
+                  strokeWidth={1.5}
+                  className="mx-auto mb-3 text-accent"
+                />
+
+                <p className="text-sm text-foreground">
+
+                  {issues.length === 0
+                    ? 'No issues reported'
+                    : 'No matching findings'}
+
+                </p>
+
+                <p className="mt-1 text-xs text-muted">
+
+                  {issues.length === 0
+                    ? 'This analysis returned no findings.'
+                    : 'Try selecting another severity.'}
+
+                </p>
+
+              </div>
+
             )}
 
           </div>
 
+          {/* Suggested source code */}
+
           {result.improved_code && (
-            <div className="mt-6 overflow-hidden rounded-xl border border-slate-800">
 
-              <div className="flex items-center justify-between p-4">
+            <div className="border-t border-outline">
 
-                <h3 className="font-semibold text-white">
-                  AI Suggested Code
-                </h3>
+              <div className="flex items-center justify-between gap-3 px-4 py-3">
 
                 <button
-                  onClick={copyCode}
-                  className="flex items-center gap-2 text-sm text-indigo-400"
+                  type="button"
+                  aria-expanded={showCode}
+                  onClick={() => setShowCode(!showCode)}
+                  className="flex items-center gap-2 text-xs font-medium text-foreground hover:text-accent"
                 >
-                  <Copy size={16} />
-                  {copyStatus}
+
+                  {showCode ? (
+                    <ChevronDown size={15} />
+                  ) : (
+                    <ChevronRight size={15} />
+                  )}
+
+                  Suggested code
+
+                </button>
+
+                <button
+                  type="button"
+                  onClick={copyCode}
+                  className="flex items-center gap-1.5 rounded px-2 py-1 text-[11px] text-muted hover:bg-panel-hover hover:text-foreground"
+                >
+
+                  {copyStatus === 'Copied' ? (
+                    <Check
+                      size={13}
+                      className="text-accent"
+                    />
+                  ) : (
+                    <Copy size={13} />
+                  )}
+
+                  <span role="status">
+                    {copyStatus}
+                  </span>
+
                 </button>
 
               </div>
 
-              <Editor
-                height="300px"
-                language={language}
-                value={result.improved_code}
-                theme="vs-dark"
-                options={{
-                  readOnly: true,
-                  minimap: { enabled: false },
-                  fontSize: 13,
-                  automaticLayout: true,
-                  wordWrap: 'on',
-                }}
-              />
+              {showCode && (
 
-              <p className="p-3 text-xs text-yellow-400">
-                AI-generated suggestions are not yet
-                automatically verified. Review before use.
+                <div className="border-t border-outline">
+
+                  <Editor
+                    height="300px"
+                    language={language}
+                    value={result.improved_code}
+                    theme="codesentinel-graphite"
+                    options={{
+                      readOnly: true,
+                      minimap: { enabled: false },
+                      fontSize: 13,
+                      fontFamily:
+                        '"SF Mono", Menlo, Monaco, Consolas, monospace',
+                      lineHeight: 23,
+                      automaticLayout: true,
+                      wordWrap: 'on',
+                      scrollBeyondLastLine: false,
+                      padding: {
+                        top: 12,
+                        bottom: 12,
+                      },
+                    }}
+                  />
+
+                </div>
+
+              )}
+
+              <p className="border-t border-outline px-4 py-3 text-[11px] leading-relaxed text-muted">
+                Generated suggestions are not automatically
+                verified. Review and test before use.
               </p>
 
             </div>
+
           )}
 
         </>
+
       )}
 
     </section>

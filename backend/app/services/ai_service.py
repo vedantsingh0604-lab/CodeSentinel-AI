@@ -15,6 +15,13 @@ OLLAMA_MODEL = os.getenv(
     "OLLAMA_MODEL", "qwen2.5-coder:7b"
 )
 
+OLLAMA_TIMEOUT = httpx.Timeout(
+    connect=10.0,
+    read=300.0,
+    write=30.0,
+    pool=10.0
+)
+
 
 async def analyze_code(code: str, language: str):
 
@@ -40,7 +47,9 @@ async def analyze_code(code: str, language: str):
     {code}
     """
 
-    async with httpx.AsyncClient(timeout=180.0) as client:
+    async with httpx.AsyncClient(
+        timeout=OLLAMA_TIMEOUT
+    ) as client:
 
         response = await client.post(
             f"{OLLAMA_URL}/api/chat",

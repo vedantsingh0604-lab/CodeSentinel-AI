@@ -1,13 +1,21 @@
 
 import { useEffect, useState } from 'react'
 import Editor from '@monaco-editor/react'
-import type { OnMount } from '@monaco-editor/react'
+
+import type {
+  OnMount,
+  BeforeMount,
+} from '@monaco-editor/react'
+
 import type { Issue } from '../types/review'
 
 import {
-  Code2,
-  ScanSearch,
+  FileCode,
+  Play,
   LoaderCircle,
+  Copy,
+  Check,
+  Trash2,
 } from 'lucide-react'
 
 interface Props {
@@ -20,6 +28,141 @@ interface Props {
   onAnalyze: () => void
 }
 
+const filenames: Record<string, string> = {
+  python: 'main.py',
+  javascript: 'main.js',
+  typescript: 'main.ts',
+  java: 'Main.java',
+  cpp: 'main.cpp',
+  c: 'main.c',
+  go: 'main.go',
+  rust: 'main.rs',
+}
+
+const languages = [
+  { value: 'python', label: 'Python' },
+  { value: 'javascript', label: 'JavaScript' },
+  { value: 'typescript', label: 'TypeScript' },
+  { value: 'java', label: 'Java' },
+  { value: 'cpp', label: 'C++' },
+  { value: 'c', label: 'C' },
+  { value: 'go', label: 'Go' },
+  { value: 'rust', label: 'Rust' },
+]
+
+/* Custom Monaco theme */
+
+const defineEditorTheme: BeforeMount = (monaco) => {
+  monaco.editor.defineTheme('codesentinel-graphite', {
+    base: 'vs-dark',
+    inherit: true,
+
+    rules: [
+      {
+        token: '',
+        foreground: 'E7E9E3',
+      },
+      {
+        token: 'comment',
+        foreground: '858E80',
+        fontStyle: 'italic',
+      },
+      {
+        token: 'keyword',
+        foreground: 'C5A8D5',
+      },
+      {
+        token: 'string',
+        foreground: 'A3C47B',
+      },
+      {
+        token: 'number',
+        foreground: 'D6B36A',
+      },
+      {
+        token: 'type',
+        foreground: '8FAAB8',
+      },
+      {
+        token: 'type.identifier',
+        foreground: '8FAAB8',
+      },
+      {
+        token: 'function',
+        foreground: 'B4CE86',
+      },
+      {
+        token: 'identifier',
+        foreground: 'E7E9E3',
+      },
+      {
+        token: 'delimiter',
+        foreground: '969E91',
+      },
+      {
+        token: 'operator',
+        foreground: 'C5A8D5',
+      },
+      {
+        token: 'constant',
+        foreground: 'D6B36A',
+      },
+      {
+        token: 'variable.predefined',
+        foreground: '8FAAB8',
+      },
+    ],
+
+    colors: {
+      'editor.background': '#1C1E1B',
+      'editor.foreground': '#E7E9E3',
+
+      'editorLineNumber.foreground': '#747D70',
+      'editorLineNumber.activeForeground': '#B4CE86',
+
+      'editorCursor.foreground': '#B4CE86',
+
+      'editor.selectionBackground': '#B4CE8633',
+      'editor.inactiveSelectionBackground': '#B4CE861A',
+      'editor.selectionHighlightBackground': '#B4CE861A',
+
+      'editor.lineHighlightBackground': '#252924',
+      'editor.lineHighlightBorder': '#252924',
+
+      'editorIndentGuide.background1': '#30352E',
+      'editorIndentGuide.activeBackground1': '#596451',
+
+      'editorBracketMatch.background': '#B4CE8620',
+      'editorBracketMatch.border': '#B4CE86',
+
+      'editorGutter.background': '#1C1E1B',
+
+      'editorError.foreground': '#D97777',
+      'editorWarning.foreground': '#D6B36A',
+      'editorInfo.foreground': '#8FAAB8',
+
+      'editorHoverWidget.background': '#222521',
+      'editorHoverWidget.border': '#373C35',
+      'editorHoverWidget.foreground': '#E7E9E3',
+
+      'editorSuggestWidget.background': '#222521',
+      'editorSuggestWidget.border': '#373C35',
+      'editorSuggestWidget.foreground': '#E7E9E3',
+      'editorSuggestWidget.selectedBackground': '#303B27',
+      'editorSuggestWidget.highlightForeground': '#B4CE86',
+
+      'editorWidget.background': '#222521',
+      'editorWidget.border': '#373C35',
+
+      'scrollbarSlider.background': '#41483D66',
+      'scrollbarSlider.hoverBackground': '#59645199',
+      'scrollbarSlider.activeBackground': '#596451',
+
+      'editorOverviewRuler.border': '#1C1E1B',
+    },
+  })
+}
+
 export default function CodeEditor({
   code,
   language,
@@ -30,6 +173,9 @@ export default function CodeEditor({
   onAnalyze,
 }: Props) {
 
+  const [copied, setCopied] = useState(false)
+  const [copyError, setCopyError] = useState('')
+
   const [editorContext, setEditorContext] = useState<{
     editor: Parameters<OnMount>[0]
     monaco: Parameters<OnMount>[1]
@@ -38,6 +184,8 @@ export default function CodeEditor({
   const handleEditorMount: OnMount = (editor, monaco) => {
     setEditorContext({ editor, monaco })
   }
+
+  /* Preserve existing issue markers */
 
   useEffect(() => {
     if (!editorContext) return
@@ -69,7 +217,7 @@ export default function CodeEditor({
               ? monaco.MarkerSeverity.Warning
               : monaco.MarkerSeverity.Info,
 
-        source: 'CodeSentinel AI',
+        source: 'CodeSentinel',
       }))
 
     monaco.editor.setModelMarkers(
@@ -90,89 +238,294 @@ export default function CodeEditor({
 
   }, [issues, code, language, editorContext])
 
-  return (
-    <section className="overflow-hidden rounded-2xl border border-slate-800 bg-[#111827]">
+  /* Copy source code */
 
-      <div className="flex items-center justify-between border-b border-slate-800 p-4">
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(code)
+
+      setCopied(true)
+      setCopyError('')
+
+    } catch {
+      setCopyError('Unable to copy source code.')
+    }
+  }
+
+  useEffect(() => {
+    if (!copied) return
+
+    const timer = window.setTimeout(() => {
+      setCopied(false)
+    }, 2000)
+
+    return () => window.clearTimeout(timer)
+  }, [copied])
+
+  const lineCount = code
+    ? code.split('\n').length
+    : 0
+
+  return (
+    <section className="workspace-panel overflow-hidden">
+
+      {/* Editor toolbar */}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline px-3 py-3">
+
+        {/* Filename */}
 
         <div className="flex items-center gap-2">
 
-          <Code2 className="text-indigo-400" />
+          <FileCode
+            className="h-4 w-4 text-accent"
+            strokeWidth={1.7}
+          />
 
-          <h2 className="font-semibold text-white">
-            Source Code
-          </h2>
+          <span className="font-mono text-xs text-foreground">
+            {filenames[language] || 'source.txt'}
+          </span>
 
         </div>
 
-        <select
-          value={language}
-          disabled={loading}
-          onChange={(e) =>
-            onLanguageChange(e.target.value)
-          }
-          className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"
-        >
-          <option value="python">Python</option>
-          <option value="javascript">JavaScript</option>
-          <option value="typescript">TypeScript</option>
-          <option value="java">Java</option>
-          <option value="cpp">C++</option>
-          <option value="c">C</option>
-          <option value="go">Go</option>
-          <option value="rust">Rust</option>
-        </select>
+        {/* Editor controls */}
+
+        <div className="flex items-center gap-2">
+
+          <select
+            aria-label="Programming language"
+            value={language}
+            disabled={loading}
+            onChange={(e) =>
+              onLanguageChange(e.target.value)
+            }
+            className="rounded-md border border-outline bg-workspace px-2.5 py-1.5 text-xs text-foreground disabled:opacity-50"
+          >
+
+            {languages.map((item) => (
+              <option
+                key={item.value}
+                value={item.value}
+              >
+                {item.label}
+              </option>
+            ))}
+
+          </select>
+
+          <span className="mx-1 h-5 w-px bg-outline" />
+
+          {/* Copy button */}
+
+          <button
+            type="button"
+            title="Copy source code"
+            aria-label="Copy source code"
+            disabled={!code}
+            onClick={handleCopy}
+            className="rounded p-1.5 text-muted transition-colors hover:bg-panel-hover hover:text-foreground disabled:opacity-40"
+          >
+
+            {copied ? (
+              <Check className="h-4 w-4 text-accent" />
+            ) : (
+              <Copy
+                className="h-4 w-4"
+                strokeWidth={1.7}
+              />
+            )}
+
+          </button>
+
+          {/* Clear button */}
+
+          <button
+            type="button"
+            title="Clear editor"
+            aria-label="Clear editor"
+            disabled={loading || !code}
+            onClick={() => onCodeChange('')}
+            className="rounded p-1.5 text-muted transition-colors hover:bg-danger/10 hover:text-danger disabled:opacity-40"
+          >
+
+            <Trash2
+              className="h-4 w-4"
+              strokeWidth={1.7}
+            />
+
+          </button>
+
+        </div>
 
       </div>
+
+      {copyError && (
+        <p
+          role="alert"
+          className="border-b border-outline px-3 py-2 text-xs text-danger"
+        >
+          {copyError}
+        </p>
+      )}
+
+      {/* Monaco editor */}
 
       <Editor
         height="450px"
         language={language}
         value={code}
-        theme="vs-dark"
+        theme="codesentinel-graphite"
+        beforeMount={defineEditorTheme}
         onMount={handleEditorMount}
         onChange={(value) =>
           onCodeChange(value ?? '')
         }
+        loading={
+          <span className="font-mono text-xs text-muted">
+            Loading editor...
+          </span>
+        }
         options={{
-          fontSize: 14,
-          minimap: { enabled: false },
+          fontSize: 13,
+          fontFamily:
+            '"SF Mono", Menlo, Monaco, Consolas, monospace',
+
+          fontLigatures: false,
+          lineHeight: 23,
+
+          minimap: {
+            enabled: false,
+          },
+
           automaticLayout: true,
           scrollBeyondLastLine: false,
+
           wordWrap: 'on',
-          padding: { top: 16 },
+          tabSize: 4,
+          insertSpaces: true,
+
+          lineNumbers: 'on',
+          lineNumbersMinChars: 3,
+
+          folding: true,
+          glyphMargin: false,
+
+          renderLineHighlight: 'line',
+
+          smoothScrolling: true,
+
+          cursorBlinking: 'blink',
+          cursorStyle: 'line',
+          cursorWidth: 2,
+
+          padding: {
+            top: 14,
+            bottom: 14,
+          },
+
+          scrollbar: {
+            verticalScrollbarSize: 7,
+            horizontalScrollbarSize: 7,
+          },
+
           readOnly: loading,
         }}
       />
 
-      <div className="border-t border-slate-800 p-4">
+      {/* Editor status bar */}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-outline bg-workspace px-3 py-2 font-mono text-[10px] text-muted">
+
+        <div className="flex items-center gap-3">
+
+          <span>
+            {lineCount} lines
+          </span>
+
+          <span className="text-subtle">|</span>
+
+          <span>
+            Spaces: 4
+          </span>
+
+        </div>
+
+        <div className="flex items-center gap-3">
+
+          <span>
+            {language}
+          </span>
+
+          <span className="text-subtle">|</span>
+
+          <span>
+            {loading ? 'Read-only' : 'Editable'}
+          </span>
+
+        </div>
+
+      </div>
+
+      {/* Analysis controls */}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline px-3 py-3">
+
+        <div className="space-y-1">
+
+          <p className="text-[11px] font-medium text-foreground">
+
+            {language === 'python'
+              ? 'Hybrid analysis'
+              : 'AI analysis'}
+
+          </p>
+
+          <p className="font-mono text-[10px] text-muted">
+
+            {language === 'python'
+              ? 'Qwen / Ruff / Bandit'
+              : 'Qwen 2.5 Coder'}
+
+          </p>
+
+        </div>
 
         <button
+          type="button"
           onClick={onAnalyze}
           disabled={loading || !code.trim()}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-3 font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+          className="workspace-button"
         >
+
           {loading ? (
+
             <>
+
               <LoaderCircle
-                size={20}
+                size={15}
                 className="animate-spin"
               />
-              Analyzing Code...
-            </>
-          ) : (
-            <>
-              <ScanSearch size={20} />
-              Analyze Code
-            </>
-          )}
-        </button>
 
-        <p className="mt-3 text-center text-xs text-slate-500">
-          {language === 'python'
-            ? 'Powered by Qwen AI, Ruff and Bandit'
-            : 'AI-only analysis for this language'}
-        </p>
+              Analyzing...
+
+            </>
+
+          ) : (
+
+            <>
+
+              <Play
+                size={15}
+                strokeWidth={1.8}
+              />
+
+              Run analysis
+
+            </>
+
+          )}
+
+        </button>
 
       </div>
 
